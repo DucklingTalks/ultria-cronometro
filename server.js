@@ -2,7 +2,8 @@
 // Ultria · cronómetro — servidor local
 // Sirve el cronómetro y lee de ClickUp las tareas no terminadas de cada carpeta de cliente.
 // El token queda en este proceso: el navegador nunca lo ve. Solo lectura: no escribe en ClickUp.
-// En Vercel, el mismo endpoint lo sirve api/clickup.js (con clave de acceso).
+// Token y space: los que mande el navegador (X-ClickUp-Token / X-ClickUp-Space) o, si no, los del .env.
+// En Vercel, el mismo endpoint lo sirve api/clickup.js (solo con los datos de cada persona).
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -40,15 +41,20 @@ function loadToken() {
 }
 
 const { token, from } = loadToken();
-const MISSING = 'No hay token de ClickUp. Definí CLICKUP_TOKEN como variable de entorno o en el archivo .env de este repo (copiá .env.example) y reiniciá el servidor.';
-const MISSING_SPACE = 'Falta el space de ClickUp. Definí CLICKUP_SPACE_ID como variable de entorno o en el archivo .env de este repo y reiniciá el servidor.';
+const messages = {
+  missingToken: 'Configurá tu token de ClickUp, o definí CLICKUP_TOKEN en el .env de este repo y reiniciá el servidor.',
+  missingSpace: 'Elegí el space de ClickUp, o definí CLICKUP_SPACE_ID en el .env de este repo y reiniciá el servidor.',
+};
 
-let cache = null;
+let cache = null; // Only for the .env configuration; browser-provided tokens are never cached.
 
-async function clickup(refresh) {
-  if (token && SPACE && !refresh && cache && Date.now() - cache.at < CACHE_MS) return { status: 200, body: cache.body };
-  const res = await clickupResponse(token, SPACE, { missingTokenMessage: MISSING, missingSpaceMessage: MISSING_SPACE });
-  if (res.status === 200) cache = { at: Date.now(), body: res.body };
+async function clickup(req, url) {
+  const hToken = req.headers['x-clickup-token']?.trim(), hSpace = req.headers['x-clickup-space']?.trim();
+  const mode = url.searchParams.has('spaces') ? 'spaces' : 'clients';
+  const fromEnv = !hToken && !hSpace && mode === 'clients';
+  if (fromEnv && token && SPACE && !url.searchParams.has('refresh') && cache && Date.now() - cache.at < CACHE_MS) return { status: 200, body: cache.body };
+  const res = await clickupResponse({ token: hToken || token, space: hSpace || SPACE, mode, messages });
+  if (fromEnv && res.status === 200) cache = { at: Date.now(), body: res.body };
   return res;
 }
 
@@ -60,7 +66,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method !== 'GET') { res.writeHead(405).end(); return; }
 
   if (url.pathname === '/api/clickup') {
-    const { status, body } = await clickup(url.searchParams.has('refresh'));
+    const { status, body } = await clickup(req, url);
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
     return;
@@ -75,6 +81,6 @@ server.listen(PORT, HOST, () => {
   console.log(`Cronómetro en http://localhost:${PORT}`);
   const missing = [!token && 'CLICKUP_TOKEN', !SPACE && 'CLICKUP_SPACE_ID'].filter(Boolean);
   console.log(missing.length
-    ? `ClickUp: ERROR, falta ${missing.join(' y ')} (variable de entorno o .env de este repo). El cronómetro funciona, pero sin tareas de ClickUp.`
+    ? `ClickUp: falta ${missing.join(' y ')} en el .env; cada persona puede configurarlo desde la página (botón Configurar).`
     : `ClickUp: token leído de ${from}, space ${SPACE}.`);
 });

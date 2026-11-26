@@ -5,11 +5,11 @@ Herramienta interna para medir cuánto lleva cada tarea de Ultria y compararlo c
 ## Uso
 
 ```bash
-cp .env.example .env     # poné tu CLICKUP_TOKEN (o definilo como variable de entorno)
+cp .env.example .env     # opcional: CLICKUP_TOKEN y CLICKUP_SPACE_ID (o configuralos en la página)
 node server.js           # o npm start
 ```
 
-Abrí `http://localhost:4747`. No hace falta instalar nada: Node 18+ y cero dependencias.
+Abrí `http://localhost:4747`. No hace falta instalar nada: Node 20+ y cero dependencias.
 
 - Elegí cliente, proyecto y una tarea pendiente de ClickUp, o escribí el nombre de una tarea libre.
 - Iniciá el cronómetro. Pausá y continuá cuando lo necesites. Se registran los tramos y el tiempo en pausa.
@@ -25,9 +25,11 @@ Abrir `index.html` directo (sin servidor) también funciona, pero sin ClickUp.
 
 `server.js` lee del space indicado en `CLICKUP_SPACE_ID` cada carpeta (un cliente) con sus listas (un proyecto) y todas las tareas y subtareas que **no están terminadas** (todo estado salvo los de tipo cerrado o hecho, como `hecho`). Solo lectura: nunca escribe en ClickUp.
 
-- **Token y space (obligatorios):** `CLICKUP_TOKEN` y `CLICKUP_SPACE_ID`, como variables de entorno o en el `.env` de este repo (ver `.env.example`). No usa el token de ningún otro proyecto. Si falta alguno, el servidor y la página muestran un error y el cronómetro sigue andando sin ClickUp.
-- El token se queda en el servidor local: el navegador nunca lo recibe. El servidor escucha solo en `127.0.0.1` y rechaza pedidos con otro `Host`.
-- Las tareas se guardan en memoria 5 minutos; **Actualizar** las vuelve a pedir.
+- **Token y space (obligatorios):** cada persona los configura en la página con **Configurar**: pega su token personal, **Buscar spaces** lista los spaces que ese token ve y elige uno. Se guardan solo en ese navegador y se mandan en cada consulta (headers `X-ClickUp-Token` y `X-ClickUp-Space`); **Olvidar mis datos** los borra.
+- **Local:** si la página no tiene nada configurado, `server.js` usa `CLICKUP_TOKEN` y `CLICKUP_SPACE_ID` del entorno o del `.env` de este repo (ver `.env.example`). No usa el token de ningún otro proyecto. El servidor escucha solo en `127.0.0.1` y rechaza pedidos con otro `Host`.
+- Si falta el token o el space, o ClickUp los rechaza, la página abre la configuración con el error. El cronómetro sigue andando sin ClickUp.
+- Con el `.env`, las tareas se guardan en memoria 5 minutos; **Actualizar** las vuelve a pedir. Con datos de la página no se cachea nada.
+- El token personal de ClickUp no tiene permisos acotados (lee y escribe todo lo de esa cuenta). La herramienta solo lee, pero quien tenga acceso a ese navegador podría sacarlo: usá **Olvidar mis datos** en computadoras compartidas.
 - Opcional: `CRONOMETRO_PORT` para otro puerto (por defecto 4747).
 - Si una tarea padre no tiene estimación propia, se muestra la suma de sus subtareas pendientes.
 - La lista se contrae y expande por jerarquía (flecha, o ← y → con el teclado). Al buscar se ve plana.
@@ -37,15 +39,13 @@ Abrir `index.html` directo (sin servidor) también funciona, pero sin ClickUp.
 El sitio estático se sirve tal cual y `/api/clickup` lo atiende la función `api/clickup.js` (Node.js). La lectura de ClickUp está en `lib/clickup.js`, compartida con `server.js`. No hay build ni dependencias.
 
 1. Importá el repo en Vercel (framework: **Other**, sin build command ni output directory).
-2. En **Settings → Environment Variables** cargá:
-   - `CLICKUP_TOKEN`: token personal de ClickUp.
-   - `ACCESS_KEY`: una clave larga y aleatoria (por ejemplo, `openssl rand -base64 32`). **Obligatoria:** sin ella la función no devuelve datos, porque el sitio es público y ClickUp es interno.
-   - `CLICKUP_SPACE_ID`: ID del space de ClickUp que tiene las carpetas de clientes.
-3. Desplegá. La primera vez, la página pide la clave de acceso y la recuerda en ese navegador.
+2. Desplegá. **No hace falta ninguna variable de entorno.**
+3. Cada persona que entra toca **Configurar**, pega su token, elige su space y ve sus propias tareas.
 
 Notas:
 
-- El token nunca llega al navegador; la clave viaja en el header `X-Access-Key` y se compara en tiempo constante.
+- La función solo reenvía a ClickUp el token y el space que manda cada navegador: no los guarda, no cachea entre personas y **no lee ningún token del entorno**, así que un `CLICKUP_TOKEN` cargado por error en Vercel nunca queda expuesto.
+- Token y space se validan (formato del token, space numérico) antes de llegar a ClickUp.
 - El sitio lleva `noindex` y headers de seguridad (`vercel.json`). Como capa extra podés activar **Deployment Protection** en el proyecto.
 - `.vercelignore` deja afuera `.env` y `server.js` en los deploys con la CLI.
 - El historial vive en el navegador por dominio: lo que mediste en `localhost` no aparece en el dominio de Vercel. Exportá a CSV si necesitás moverlo.
@@ -74,8 +74,8 @@ HTML, CSS y JavaScript vanilla, sin dependencias. Las fuentes (Manrope e Inter) 
 - `index.html`: estructura y textos
 - `styles.css`: tokens del design system de Ultria y estilos
 - `app.js`: cronómetro, historial, selector de ClickUp y CSV
-- `server.js`: servidor local (sirve los archivos y `/api/clickup` sin clave)
-- `api/clickup.js`: la misma API como función de Vercel, con clave de acceso
+- `server.js`: servidor local (sirve los archivos y `/api/clickup`, con los datos de la página o del `.env`)
+- `api/clickup.js`: la misma API como función de Vercel, solo con los datos de cada persona
 - `lib/clickup.js`: lectura de ClickUp, compartida por los dos
 - `favicon.svg`: copia de `website/public/favicon.svg`; el logo del header es el de `website/src/components/ui/Logo.astro`
 

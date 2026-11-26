@@ -3,8 +3,9 @@
   const HISTORY_KEY = 'ultria-timer-history-v1';
   const PICK_KEY = 'ultria-timer-clickup-pick-v1';
   const OPEN_KEY = 'ultria-timer-clickup-open-v1';
-  // Access key for the Vercel deployment (api/clickup.js). The local server ignores it.
-  const ACCESS_KEY = 'ultria-timer-access-key-v1';
+  // Each person's ClickUp token and space, kept only in this browser and sent with every request.
+  const CFG_KEY = 'ultria-timer-clickup-config-v1';
+  try { localStorage.removeItem('ultria-timer-access-key-v1'); } catch {} // Old access-key scheme, no longer used.
 
   const $ = id => document.getElementById(id);
   const el = {
@@ -17,7 +18,8 @@
     summary: $('summary'), summaryEmpty: $('summary-empty'),
     history: $('history'), historyEmpty: $('history-empty'),
     exportBtn: $('btn-export'), clearBtn: $('btn-clear'),
-    cuMsg: $('cu-msg'), cuBody: $('cu-body'), cuRefresh: $('cu-refresh'), cuAuth: $('cu-auth'), cuKey: $('cu-key'),
+    cuMsg: $('cu-msg'), cuBody: $('cu-body'), cuRefresh: $('cu-refresh'), cuSettings: $('cu-settings'), cuConfig: $('cu-config'), cuToken: $('cu-token'), cuSpace: $('cu-space'),
+    cuFindSpaces: $('cu-find-spaces'), cuForget: $('cu-forget'), cuConfigMsg: $('cu-config-msg'),
     cuClient: $('cu-client'), cuProject: $('cu-project'), cuSearch: $('cu-search'),
     cuList: $('cu-list'), cuCount: $('cu-count'),
     cuTreeTools: $('cu-tree-tools'), cuExpandAll: $('cu-expand-all'), cuCollapseAll: $('cu-collapse-all'),
@@ -326,6 +328,42 @@
 
   function unlink() { state.link = null; persist(); renderLinked(); renderTaskList(); }
 
+  let cfg = load(CFG_KEY, { token: '', space: '', spaceName: '' });
+  const cfgHeaders = (c = cfg) => ({ ...(c.token ? { 'X-ClickUp-Token': c.token } : {}), ...(c.space ? { 'X-ClickUp-Space': c.space } : {}) });
+
+  function toggleSettings(show = el.cuConfig.hidden) {
+    el.cuConfig.hidden = !show;
+    el.cuSettings.setAttribute('aria-expanded', String(show));
+    if (!show) return;
+    el.cuToken.value = cfg.token || '';
+    el.cuSpace.innerHTML = cfg.space
+      ? `<option value="${esc(cfg.space)}">${esc(cfg.spaceName || cfg.space)}</option>`
+      : '<option value="">Primero buscá tus spaces</option>';
+    configMessage('');
+    (cfg.token ? el.cuFindSpaces : el.cuToken).focus();
+  }
+
+  function configMessage(text, tone) { el.cuConfigMsg.textContent = text; el.cuConfigMsg.dataset.tone = tone || ''; }
+
+  async function findSpaces() {
+    const token = el.cuToken.value.trim();
+    if (!token) { configMessage('Pegá tu token primero.', 'error'); el.cuToken.focus(); return; }
+    el.cuFindSpaces.disabled = true; configMessage('Buscando spaces…');
+    try {
+      const r = await fetch('/api/clickup?spaces=1', { headers: cfgHeaders({ token }) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.message || `Error ${r.status}`);
+      if (!data.spaces.length) { configMessage('Ese token no ve ningún space.', 'error'); return; }
+      const multi = new Set(data.spaces.map(s => s.workspace)).size > 1;
+      el.cuSpace.innerHTML = data.spaces.map(s =>
+        `<option value="${esc(s.id)}"${s.id === cfg.space ? ' selected' : ''}>${esc(multi ? `${s.workspace} · ${s.name}` : s.name)}</option>`).join('');
+      configMessage(`${data.spaces.length} ${data.spaces.length === 1 ? 'space encontrado' : 'spaces encontrados'}. Elegí el que tiene las carpetas de clientes.`);
+      el.cuSpace.focus();
+    } catch (e) {
+      configMessage(e.message || 'No se pudo consultar ClickUp.', 'error');
+    } finally { el.cuFindSpaces.disabled = false; }
+  }
+
   async function loadClickUp(refresh) {
     if (location.protocol === 'file:') {
       cuMessage('Para ver tus tareas de ClickUp, abrí el cronómetro con <code>node server.js</code> y entrá a <code>http://localhost:4747</code>.');
@@ -334,14 +372,13 @@
     el.cuRefresh.disabled = true;
     cuMessage(refresh ? 'Actualizando tareas…' : 'Cargando tareas de ClickUp…');
     try {
-      let key = ''; try { key = localStorage.getItem(ACCESS_KEY) || ''; } catch {}
-      const r = await fetch('/api/clickup' + (refresh ? '?refresh=1' : ''), { headers: key ? { 'X-Access-Key': key } : {} });
+      const r = await fetch('/api/clickup' + (refresh ? '?refresh=1' : ''), { headers: cfgHeaders() });
       const data = await r.json().catch(() => ({}));
-      el.cuAuth.hidden = r.status !== 401;
-      if (r.status === 401) {
-        el.cuBody.hidden = true;
-        cuMessage(key ? 'La clave no es correcta. Probá de nuevo.' : esc(data.message || 'Ingresá la clave de acceso.'), key ? 'error' : '');
-        el.cuKey.focus();
+      // Missing or rejected credentials: ask for this person's token and space.
+      if (['sin-token', 'sin-space', 'token-invalido', 'space-invalido'].includes(data.error)) {
+        el.cuBody.hidden = true; el.cuRefresh.hidden = true;
+        cuMessage(esc(data.message), data.error.endsWith('invalido') ? 'error' : '');
+        if (el.cuConfig.hidden) toggleSettings(true);
         return;
       }
       if (!r.ok) throw new Error(data.message || `Error ${r.status}`);
@@ -352,7 +389,8 @@
     } catch (e) {
       cuMessage(esc(e.message || 'No se pudo leer ClickUp.'), 'error');
     } finally {
-      el.cuRefresh.hidden = false; el.cuRefresh.disabled = false;
+      el.cuRefresh.disabled = false;
+      if (el.cuBody.hidden === false) el.cuRefresh.hidden = false;
     }
   }
 
@@ -360,10 +398,23 @@
   el.cuProject.addEventListener('change', () => { pick = { ...pick, project: el.cuProject.value }; save(PICK_KEY, pick); renderTaskList(); });
   el.cuSearch.addEventListener('input', renderTaskList);
   el.cuRefresh.addEventListener('click', () => loadClickUp(true));
-  el.cuAuth.addEventListener('submit', e => {
+  el.cuSettings.addEventListener('click', () => toggleSettings());
+  el.cuFindSpaces.addEventListener('click', findSpaces);
+  el.cuConfig.addEventListener('submit', e => {
     e.preventDefault();
-    try { localStorage.setItem(ACCESS_KEY, el.cuKey.value.trim()); } catch {}
-    el.cuKey.value = '';
+    const token = el.cuToken.value.trim(), opt = el.cuSpace.selectedOptions[0];
+    if (!token) { configMessage('Pegá tu token de ClickUp.', 'error'); el.cuToken.focus(); return; }
+    if (!opt?.value) { configMessage('Buscá tus spaces y elegí uno.', 'error'); el.cuFindSpaces.focus(); return; }
+    cfg = { token, space: opt.value, spaceName: opt.textContent };
+    save(CFG_KEY, cfg);
+    toggleSettings(false);
+    loadClickUp(true);
+  });
+  el.cuForget.addEventListener('click', () => {
+    cfg = { token: '', space: '', spaceName: '' };
+    try { localStorage.removeItem(CFG_KEY); } catch {}
+    clients = []; el.cuBody.hidden = true;
+    toggleSettings(false);
     loadClickUp(true);
   });
   el.cuList.addEventListener('click', e => {

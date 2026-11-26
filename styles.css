@@ -125,14 +125,21 @@ main { padding: var(--space-7) 0 var(--space-8); }
 .cu-msg { margin: var(--space-4) 0 0; font-size: var(--font-size-label-lg); opacity: .85; }
 .cu-msg code { font-size: .95em; background: rgba(233,231,226,.12); padding: 0 .3em; border-radius: 4px; }
 .cu-msg[data-tone="error"] { color: var(--color-accent-subtle); opacity: 1; font-weight: 600; }
-.cu-auth { display: grid; gap: var(--space-1); margin-top: var(--space-4); }
-.cu-auth[hidden] { display: none; }
-.cu-auth label { font-size: var(--font-size-label); font-weight: 600; color: var(--color-white); }
-.cu-auth-row { display: flex; gap: var(--space-2); }
-.cu-auth input {
-  flex: 1; min-width: 0; height: var(--control-height-sm);
+.cu-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
+.cu-actions .btn { min-height: 2rem; padding: 0 var(--space-3); }
+.cu-actions .btn[aria-expanded="true"] { border-color: rgba(233,231,226,.6); }
+.cu-config { display: grid; gap: var(--space-3); margin-top: var(--space-4); padding: var(--space-4); border: 1px solid rgba(233,231,226,.2); border-radius: var(--radius-md); }
+.cu-config[hidden] { display: none; }
+.cu-config-note, .cu-hint { margin: 0; font-size: var(--font-size-label); opacity: .8; }
+.cu-config-msg { margin: 0; font-size: var(--font-size-label-lg); }
+.cu-config-msg:empty { display: none; }
+.cu-config-msg[data-tone="error"] { color: var(--color-accent-subtle); font-weight: 600; }
+.cu-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.cu-row select { flex: 1 1 12rem; }
+.panel-ink input[type="password"] {
+  height: var(--control-height-sm); width: 100%; min-width: 0;
   border-radius: var(--radius-sm); border: var(--border-width) solid var(--color-border-strong);
-  background: var(--color-bg-surface); color: var(--color-text-primary); padding: 0 var(--space-3); font: inherit;
+  background: var(--color-bg-surface); color: var(--color-text-primary); padding: 0 var(--space-3); font: inherit; font-size: var(--font-size-label-lg);
 }
 .cu-body { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
 .cu-body[hidden] { display: none; }

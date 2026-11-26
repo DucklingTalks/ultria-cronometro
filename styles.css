@@ -125,6 +125,15 @@ main { padding: var(--space-7) 0 var(--space-8); }
 .cu-msg { margin: var(--space-4) 0 0; font-size: var(--font-size-label-lg); opacity: .85; }
 .cu-msg code { font-size: .95em; background: rgba(233,231,226,.12); padding: 0 .3em; border-radius: 4px; }
 .cu-msg[data-tone="error"] { color: var(--color-accent-subtle); opacity: 1; font-weight: 600; }
+.cu-auth { display: grid; gap: var(--space-1); margin-top: var(--space-4); }
+.cu-auth[hidden] { display: none; }
+.cu-auth label { font-size: var(--font-size-label); font-weight: 600; color: var(--color-white); }
+.cu-auth-row { display: flex; gap: var(--space-2); }
+.cu-auth input {
+  flex: 1; min-width: 0; height: var(--control-height-sm);
+  border-radius: var(--radius-sm); border: var(--border-width) solid var(--color-border-strong);
+  background: var(--color-bg-surface); color: var(--color-text-primary); padding: 0 var(--space-3); font: inherit;
+}
 .cu-body { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
 .cu-body[hidden] { display: none; }
 .cu-filters { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }

@@ -3,6 +3,8 @@
   const HISTORY_KEY = 'ultria-timer-history-v1';
   const PICK_KEY = 'ultria-timer-clickup-pick-v1';
   const OPEN_KEY = 'ultria-timer-clickup-open-v1';
+  // Access key for the Vercel deployment (api/clickup.js). The local server ignores it.
+  const ACCESS_KEY = 'ultria-timer-access-key-v1';
 
   const $ = id => document.getElementById(id);
   const el = {
@@ -15,7 +17,7 @@
     summary: $('summary'), summaryEmpty: $('summary-empty'),
     history: $('history'), historyEmpty: $('history-empty'),
     exportBtn: $('btn-export'), clearBtn: $('btn-clear'),
-    cuMsg: $('cu-msg'), cuBody: $('cu-body'), cuRefresh: $('cu-refresh'),
+    cuMsg: $('cu-msg'), cuBody: $('cu-body'), cuRefresh: $('cu-refresh'), cuAuth: $('cu-auth'), cuKey: $('cu-key'),
     cuClient: $('cu-client'), cuProject: $('cu-project'), cuSearch: $('cu-search'),
     cuList: $('cu-list'), cuCount: $('cu-count'),
     cuTreeTools: $('cu-tree-tools'), cuExpandAll: $('cu-expand-all'), cuCollapseAll: $('cu-collapse-all'),
@@ -332,8 +334,16 @@
     el.cuRefresh.disabled = true;
     cuMessage(refresh ? 'Actualizando tareas…' : 'Cargando tareas de ClickUp…');
     try {
-      const r = await fetch('/api/clickup' + (refresh ? '?refresh=1' : ''));
-      const data = await r.json();
+      let key = ''; try { key = localStorage.getItem(ACCESS_KEY) || ''; } catch {}
+      const r = await fetch('/api/clickup' + (refresh ? '?refresh=1' : ''), { headers: key ? { 'X-Access-Key': key } : {} });
+      const data = await r.json().catch(() => ({}));
+      el.cuAuth.hidden = r.status !== 401;
+      if (r.status === 401) {
+        el.cuBody.hidden = true;
+        cuMessage(key ? 'La clave no es correcta. Probá de nuevo.' : esc(data.message || 'Ingresá la clave de acceso.'), key ? 'error' : '');
+        el.cuKey.focus();
+        return;
+      }
       if (!r.ok) throw new Error(data.message || `Error ${r.status}`);
       clients = data.clients.filter(c => c.projects.length);
       if (!clients.length) { cuMessage('No hay carpetas de clientes con proyectos en ClickUp.'); el.cuBody.hidden = true; return; }
@@ -350,6 +360,12 @@
   el.cuProject.addEventListener('change', () => { pick = { ...pick, project: el.cuProject.value }; save(PICK_KEY, pick); renderTaskList(); });
   el.cuSearch.addEventListener('input', renderTaskList);
   el.cuRefresh.addEventListener('click', () => loadClickUp(true));
+  el.cuAuth.addEventListener('submit', e => {
+    e.preventDefault();
+    try { localStorage.setItem(ACCESS_KEY, el.cuKey.value.trim()); } catch {}
+    el.cuKey.value = '';
+    loadClickUp(true);
+  });
   el.cuList.addEventListener('click', e => {
     const tg = e.target.closest('[data-toggle]');
     if (tg) { setOpen(tg.dataset.toggle, !open.has(tg.dataset.toggle)); renderTaskList(`[data-toggle="${tg.dataset.toggle}"]`); return; }

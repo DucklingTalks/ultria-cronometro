@@ -30,6 +30,25 @@ Abrir `index.html` directo (sin servidor) también funciona, pero sin ClickUp.
 - Las tareas se guardan en memoria 5 minutos; **Actualizar** las vuelve a pedir.
 - Opcional: `CLICKUP_SPACE_ID` para otro space, `CRONOMETRO_PORT` para otro puerto (por defecto 4747).
 - Si una tarea padre no tiene estimación propia, se muestra la suma de sus subtareas pendientes.
+- La lista se contrae y expande por jerarquía (flecha, o ← y → con el teclado). Al buscar se ve plana.
+
+## Vercel
+
+El sitio estático se sirve tal cual y `/api/clickup` lo atiende la función `api/clickup.js` (Node.js). La lectura de ClickUp está en `lib/clickup.js`, compartida con `server.js`. No hay build ni dependencias.
+
+1. Importá el repo en Vercel (framework: **Other**, sin build command ni output directory).
+2. En **Settings → Environment Variables** cargá:
+   - `CLICKUP_TOKEN`: token personal de ClickUp.
+   - `ACCESS_KEY`: una clave larga y aleatoria (por ejemplo, `openssl rand -base64 32`). **Obligatoria:** sin ella la función no devuelve datos, porque el sitio es público y ClickUp es interno.
+   - `CLICKUP_SPACE_ID` (opcional).
+3. Desplegá. La primera vez, la página pide la clave de acceso y la recuerda en ese navegador.
+
+Notas:
+
+- El token nunca llega al navegador; la clave viaja en el header `X-Access-Key` y se compara en tiempo constante.
+- El sitio lleva `noindex` y headers de seguridad (`vercel.json`). Como capa extra podés activar **Deployment Protection** en el proyecto.
+- `.vercelignore` deja afuera `.env` y `server.js` en los deploys con la CLI.
+- El historial vive en el navegador por dominio: lo que mediste en `localhost` no aparece en el dominio de Vercel. Exportá a CSV si necesitás moverlo.
 
 ## CSV y planilla de horas
 
@@ -55,7 +74,9 @@ HTML, CSS y JavaScript vanilla, sin dependencias. Las fuentes (Manrope e Inter) 
 - `index.html`: estructura y textos
 - `styles.css`: tokens del design system de Ultria y estilos
 - `app.js`: cronómetro, historial, selector de ClickUp y CSV
-- `server.js`: servidor local y lectura de ClickUp
+- `server.js`: servidor local (sirve los archivos y `/api/clickup` sin clave)
+- `api/clickup.js`: la misma API como función de Vercel, con clave de acceso
+- `lib/clickup.js`: lectura de ClickUp, compartida por los dos
 - `favicon.svg`: copia de `website/public/favicon.svg`; el logo del header es el de `website/src/components/ui/Logo.astro`
 
 ## Design system

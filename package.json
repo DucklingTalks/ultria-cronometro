@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "description": "Cronómetro interno de Ultria con tareas pendientes de ClickUp.",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js"
   }

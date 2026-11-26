@@ -6,6 +6,7 @@
 <title>Cronómetro · Ultria Labs</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#17212B">
+<meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
@@ -49,6 +50,13 @@
           </button>
         </div>
         <p class="cu-msg" id="cu-msg" role="status">Cargando tareas de ClickUp…</p>
+        <form class="cu-auth" id="cu-auth" hidden>
+          <label for="cu-key">Clave de acceso</label>
+          <div class="cu-auth-row">
+            <input id="cu-key" type="password" autocomplete="current-password" required>
+            <button class="btn btn-accent btn-sm" type="submit">Entrar</button>
+          </div>
+        </form>
         <div class="cu-body" id="cu-body" hidden>
           <div class="cu-filters">
             <div class="field-sm">

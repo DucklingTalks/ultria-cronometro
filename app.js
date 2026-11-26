@@ -2,6 +2,7 @@
   const STATE_KEY = 'ultria-timer-state-v1';
   const HISTORY_KEY = 'ultria-timer-history-v1';
   const PICK_KEY = 'ultria-timer-clickup-pick-v1';
+  const OPEN_KEY = 'ultria-timer-clickup-open-v1';
 
   const $ = id => document.getElementById(id);
   const el = {
@@ -17,6 +18,7 @@
     cuMsg: $('cu-msg'), cuBody: $('cu-body'), cuRefresh: $('cu-refresh'),
     cuClient: $('cu-client'), cuProject: $('cu-project'), cuSearch: $('cu-search'),
     cuList: $('cu-list'), cuCount: $('cu-count'),
+    cuTreeTools: $('cu-tree-tools'), cuExpandAll: $('cu-expand-all'), cuCollapseAll: $('cu-collapse-all'),
     linked: $('linked'), linkedPath: $('linked-path'), linkedEst: $('linked-est'), linkedUrl: $('linked-url'), linkedClear: $('linked-clear'),
     progress: $('progress'), progActual: $('prog-actual'), progEst: $('prog-est'), progPct: $('prog-pct'), progBar: $('prog-bar'),
   };
@@ -229,6 +231,9 @@
 
   let clients = [];
   let pick = load(PICK_KEY, { client: null, project: null });
+  // Expanded parent tasks. Starts collapsed (services only); remembered per browser.
+  const open = new Set(load(OPEN_KEY, []));
+  const saveOpen = () => save(OPEN_KEY, [...open]);
 
   function cuMessage(html, tone) {
     el.cuMsg.hidden = !html;
@@ -244,11 +249,11 @@
     for (const t of byId.values()) (t.parent && byId.has(t.parent) ? byId.get(t.parent).children : roots).push(t);
     const order = list => list.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'es'));
     const flat = [];
-    const walk = (list, depth, chain) => order(list).forEach(t => {
-      t.depth = depth; t.chain = [...chain, t.name];
+    const walk = (list, depth, chain, ancestors = []) => order(list).forEach(t => {
+      t.depth = depth; t.chain = [...chain, t.name]; t.ancestors = ancestors;
       const top = t.chain[0], key = /^([A-Z])\.\s/.exec(top)?.[1];
       t.label = !key ? `Fuera de estimación: ${t.name}` : depth === 0 ? key : `${key} / ${t.name}`;
-      flat.push(t); walk(t.children, depth + 1, t.chain);
+      flat.push(t); walk(t.children, depth + 1, t.chain, [...ancestors, t.id]);
     });
     walk(roots, 0, []);
     const sum = t => t.children.reduce((a, c) => a + (c.estimateMs || sum(c)), 0);
@@ -267,19 +272,27 @@
     renderTaskList();
   }
 
-  function renderTaskList() {
+  const CHEVRON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+
+  // Searching shows a flat list of every match; otherwise rows follow the expanded tree.
+  function renderTaskList(focus) {
     const p = currentProject();
     const flat = p ? prepare(p) : [];
     const q = el.cuSearch.value.trim().toLowerCase();
-    const rows = q ? flat.filter(t => t.chain.join(' ').toLowerCase().includes(q)) : flat;
+    const rows = q ? flat.filter(t => t.chain.join(' ').toLowerCase().includes(q)) : flat.filter(t => t.ancestors.every(id => open.has(id)));
+    el.cuTreeTools.hidden = !!q || !flat.some(t => t.children.length);
     el.cuList.innerHTML = rows.length ? rows.map(t => {
-      const est = t.estimateMs || t.rollup;
-      return `<li class="${t.children.length ? 'is-parent' : ''}">
-        <button type="button" data-cu="${t.id}" style="--depth:${q ? 0 : t.depth}" aria-pressed="${state.link?.id === t.id}">
-          <span class="cu-name">${esc(q && t.depth ? t.chain.join(' › ') : t.name)}</span>
+      const est = t.estimateMs || t.rollup, parent = t.children.length > 0 && !q, isOpen = open.has(t.id);
+      const toggle = parent
+        ? `<button type="button" class="cu-toggle" data-toggle="${t.id}" aria-expanded="${isOpen}" aria-label="${isOpen ? 'Contraer' : 'Expandir'} ${esc(t.name)} (${t.children.length} subtareas)">${CHEVRON}</button>`
+        : '<span class="cu-toggle" aria-hidden="true"></span>';
+      return `<li class="cu-item${t.children.length ? ' is-parent' : ''}" style="--depth:${q ? 0 : t.depth}">${toggle}
+        <button type="button" class="cu-pick" data-cu="${t.id}" aria-pressed="${state.link?.id === t.id}">
+          <span class="cu-name">${esc(q && t.depth ? t.chain.join(' › ') : t.name)}${parent && !isOpen ? ` <span class="cu-kids">· ${t.children.length}</span>` : ''}</span>
           <span class="cu-meta">${est ? `<span>${fmtHours(est)}</span>` : ''}<span class="cu-status" style="--dot:${esc(t.color || '')}">${esc(t.status)}</span></span>
         </button></li>`;
     }).join('') : `<li class="cu-empty">${q ? 'Ninguna tarea pendiente coincide con la búsqueda.' : 'Este proyecto no tiene tareas pendientes.'}</li>`;
+    if (focus) el.cuList.querySelector(focus)?.focus();
     const leaves = flat.filter(t => !t.children.length).length;
     el.cuCount.textContent = p ? `${flat.length} tareas sin terminar (${leaves} sin subtareas) en ${p.name}.` : '';
   }
@@ -294,7 +307,19 @@
     };
     el.task.value = t.name;
     el.task.setAttribute('aria-invalid', 'false'); el.taskErr.classList.remove('show');
-    persist(); renderLinked(); renderTaskList();
+    persist(); renderLinked(); renderTaskList(`[data-cu="${id}"]`);
+  }
+
+  function setOpen(id, value) {
+    if (value === open.has(id)) return false;
+    value ? open.add(id) : open.delete(id); saveOpen(); return true;
+  }
+
+  // Keep the linked task visible when the list opens collapsed.
+  function revealLinked() {
+    const p = currentProject(), id = state.link?.id;
+    const t = id && p ? prepare(p).find(x => x.id === id) : null;
+    if (t) { t.ancestors.forEach(a => open.add(a)); saveOpen(); }
   }
 
   function unlink() { state.link = null; persist(); renderLinked(); renderTaskList(); }
@@ -313,7 +338,7 @@
       clients = data.clients.filter(c => c.projects.length);
       if (!clients.length) { cuMessage('No hay carpetas de clientes con proyectos en ClickUp.'); el.cuBody.hidden = true; return; }
       cuMessage(''); el.cuBody.hidden = false;
-      renderPicker();
+      revealLinked(); renderPicker();
     } catch (e) {
       cuMessage(esc(e.message || 'No se pudo leer ClickUp.'), 'error');
     } finally {
@@ -325,7 +350,23 @@
   el.cuProject.addEventListener('change', () => { pick = { ...pick, project: el.cuProject.value }; save(PICK_KEY, pick); renderTaskList(); });
   el.cuSearch.addEventListener('input', renderTaskList);
   el.cuRefresh.addEventListener('click', () => loadClickUp(true));
-  el.cuList.addEventListener('click', e => { const b = e.target.closest('[data-cu]'); if (b) link(b.dataset.cu); });
+  el.cuList.addEventListener('click', e => {
+    const tg = e.target.closest('[data-toggle]');
+    if (tg) { setOpen(tg.dataset.toggle, !open.has(tg.dataset.toggle)); renderTaskList(`[data-toggle="${tg.dataset.toggle}"]`); return; }
+    const b = e.target.closest('[data-cu]'); if (b) link(b.dataset.cu);
+  });
+  // Tree keys on a row: right arrow expands, left arrow collapses.
+  el.cuList.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const li = e.target.closest('.cu-item'), tg = li?.querySelector('[data-toggle]');
+    if (!tg) return;
+    e.preventDefault();
+    const id = tg.dataset.toggle, focus = e.target.matches('[data-toggle]') ? `[data-toggle="${id}"]` : `[data-cu="${id}"]`;
+    if (setOpen(id, e.key === 'ArrowRight')) renderTaskList(focus);
+  });
+  const allParents = () => { const p = currentProject(); return p ? prepare(p).filter(t => t.children.length).map(t => t.id) : []; };
+  el.cuExpandAll.addEventListener('click', () => { allParents().forEach(id => open.add(id)); saveOpen(); renderTaskList(); });
+  el.cuCollapseAll.addEventListener('click', () => { allParents().forEach(id => open.delete(id)); saveOpen(); renderTaskList(); });
   el.linkedClear.addEventListener('click', unlink);
 
   // ---- Events ----

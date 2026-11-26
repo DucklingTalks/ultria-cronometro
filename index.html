@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ultria · Cronómetro</title>
+<title>Cronómetro · Ultria Labs</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#17212B">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
@@ -12,7 +14,15 @@
 <body>
 <header>
   <div class="container">
-    <div class="wordmark">Ultria <small>Labs</small></div>
+    <div class="brand">
+      <!-- Ultria Labs mark, concept 11 "Media altura" (same as website/src/components/ui/Logo.astro) -->
+      <svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="3 6 59 38" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10 19v11a9 9 0 0 0 18 0V17c0-7.5 12-7.5 12 0v13h7" stroke="currentColor" stroke-width="4.5"/>
+        <path d="M47 30 58 19M50 18.5h8.5V27" stroke="var(--color-accent)" stroke-width="4.5"/>
+        <circle cx="10" cy="13" r="4.5" stroke="currentColor" stroke-width="2.5"/>
+      </svg>
+      Ultria Labs
+    </div>
     <span class="header-note">Registro interno de tiempos</span>
   </div>
 </header>
@@ -22,45 +32,51 @@
     <section class="hero" aria-labelledby="title">
       <p class="label">Cronómetro de tareas</p>
       <h1 id="title">Medí cuánto te lleva cada tarea.</h1>
-      <p class="intro">Poné un nombre, iniciá el cronómetro y pausalo cuando lo necesites. Al reiniciar, guardamos el tiempo en tu historial para que puedas comparar después.</p>
+      <p class="intro">Elegí una tarea pendiente de ClickUp o escribí una propia, iniciá el cronómetro y compará el tiempo real con lo estimado.</p>
     </section>
 
-    <div class="grid">
-      <section class="timer-card ink" aria-labelledby="timer-title">
-        <h2 id="timer-title" class="sr-only">Cronómetro</h2>
-
-        <div class="cu" id="cu">
-          <div class="cu-head">
-            <p class="label">Tareas pendientes en ClickUp</p>
-            <button class="btn btn-inverse-ghost btn-sm" id="cu-refresh" type="button" hidden>
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-              Actualizar
-            </button>
+    <div class="layout">
+      <!-- 1 · Project and task selection -->
+      <section class="panel panel-ink" aria-labelledby="cu-title">
+        <div class="cu-head">
+          <div>
+            <p class="label">ClickUp</p>
+            <h2 id="cu-title">Elegí la tarea</h2>
           </div>
-          <p class="cu-msg" id="cu-msg" role="status">Cargando tareas de ClickUp…</p>
-          <div class="cu-body" id="cu-body" hidden>
-            <div class="cu-filters">
-              <div class="field-sm">
-                <label for="cu-client">Cliente</label>
-                <select id="cu-client"></select>
-              </div>
-              <div class="field-sm">
-                <label for="cu-project">Proyecto</label>
-                <select id="cu-project"></select>
-              </div>
+          <button class="btn btn-inverse-ghost btn-sm" id="cu-refresh" type="button" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            Actualizar
+          </button>
+        </div>
+        <p class="cu-msg" id="cu-msg" role="status">Cargando tareas de ClickUp…</p>
+        <div class="cu-body" id="cu-body" hidden>
+          <div class="cu-filters">
+            <div class="field-sm">
+              <label for="cu-client">Cliente</label>
+              <select id="cu-client"></select>
             </div>
             <div class="field-sm">
-              <label for="cu-search">Buscar tarea</label>
-              <input id="cu-search" type="search" placeholder="Filtrar por nombre…" autocomplete="off">
+              <label for="cu-project">Proyecto</label>
+              <select id="cu-project"></select>
             </div>
-            <ul class="cu-list" id="cu-list" aria-label="Tareas pendientes"></ul>
-            <p class="cu-count" id="cu-count"></p>
           </div>
+          <div class="field-sm">
+            <label for="cu-search">Buscar tarea</label>
+            <input id="cu-search" type="search" placeholder="Filtrar por nombre…" autocomplete="off">
+          </div>
+          <ul class="cu-list" id="cu-list" aria-label="Tareas pendientes"></ul>
+          <p class="cu-count" id="cu-count"></p>
         </div>
+      </section>
+
+      <!-- 2 · Timer -->
+      <section class="panel panel-timer" aria-labelledby="timer-title">
+        <p class="label">Cronómetro</p>
+        <h2 id="timer-title" class="sr-only">Cronómetro</h2>
 
         <div class="field">
           <label for="task">Tarea</label>
-          <input id="task" type="text" list="task-suggestions" placeholder="Ej.: Propuesta cliente, revisión de landing…" autocomplete="off" aria-describedby="task-error">
+          <input id="task" type="text" list="task-suggestions" placeholder="Elegila en ClickUp o escribila acá" autocomplete="off" aria-describedby="task-error">
           <datalist id="task-suggestions"></datalist>
           <p id="task-error" class="field-error" role="alert">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
@@ -71,8 +87,10 @@
               <span class="linked-path" id="linked-path"></span>
               <span id="linked-est"></span>
             </span>
-            <a id="linked-url" href="#" target="_blank" rel="noopener">Ver en ClickUp</a>
-            <button class="btn btn-inverse-ghost btn-sm" id="linked-clear" type="button">Desvincular</button>
+            <span class="linked-actions">
+              <a id="linked-url" href="#" target="_blank" rel="noopener">Ver en ClickUp</a>
+              <button class="btn btn-ghost btn-sm" id="linked-clear" type="button">Desvincular</button>
+            </span>
           </div>
         </div>
 
@@ -99,14 +117,17 @@
             <svg class="icon" id="icon-pause" viewBox="0 0 24 24" aria-hidden="true" hidden><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>
             <span id="btn-main-text">Iniciar</span>
           </button>
-          <button class="btn btn-inverse-secondary" id="btn-reset" type="button" disabled>
+          <button class="btn btn-secondary" id="btn-reset" type="button" disabled>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
             Guardar y reiniciar
           </button>
-          <button class="btn btn-inverse-ghost" id="btn-discard" type="button" disabled>Descartar</button>
+          <button class="btn btn-ghost" id="btn-discard" type="button" disabled>Descartar</button>
         </div>
 
-        <p class="shortcuts"><kbd>Espacio</kbd> iniciar / pausar · <kbd>Enter</kbd> guardar y reiniciar (fuera del campo de texto)</p>
+        <div class="shortcuts">
+          <p><kbd>Espacio</kbd> iniciar o pausar.</p>
+          <p><kbd>Enter</kbd> guardar y reiniciar (fuera del campo de texto).</p>
+        </div>
 
         <div class="segments" id="segments" hidden>
           <p class="label">Tramos de esta medición</p>
@@ -114,7 +135,8 @@
         </div>
       </section>
 
-      <div>
+      <!-- 3 · Summary, history and export -->
+      <div class="stack">
         <section class="card teal" aria-labelledby="summary-title">
           <div class="card-head">
             <div>
@@ -149,7 +171,10 @@
 </main>
 
 <footer>
-  <div class="container">Los datos se guardan solo en este navegador. Exportá a CSV si querés conservarlos en otro lugar. ClickUp se lee, nunca se modifica.</div>
+  <div class="container">
+    <p>Los datos se guardan solo en este navegador. Exportá a CSV si querés conservarlos en otro lugar. ClickUp se lee, nunca se modifica.</p>
+    <p class="made-by">Hecho por <a href="https://www.ultrialabs.com" target="_blank" rel="noopener">Ultria Labs</a></p>
+  </div>
 </footer>
 
 <script src="app.js"></script>

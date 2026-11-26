@@ -28,6 +28,8 @@
   // link: the ClickUp task this measurement belongs to, or null for free-text tasks
   const emptyState = () => ({ task: '', segments: [], link: null });
   let state = { ...emptyState(), ...load(STATE_KEY, {}) };
+  // Opens empty: a task is only restored when a measurement is still in progress.
+  if (!state.segments.length) state = emptyState();
   let history = load(HISTORY_KEY, []);
   el.task.value = state.task || '';
 
@@ -62,8 +64,16 @@
     const ms = elapsed();
     el.clock.innerHTML = `${fmt(ms)}<span class="ms">.${Math.floor((ms % 1000) / 100)}</span>`;
     el.pauseTime.textContent = fmt(pausedMs());
-    document.title = hasTime() ? `${fmt(ms)} · ${state.task || 'Cronómetro'}` : 'Ultria · Cronómetro';
+    renderTitle(ms);
     renderProgress();
+  }
+
+  // Tab title: the task and its time while working on it, the site name when nothing is being timed.
+  const SITE_TITLE = 'Cronómetro · Ultria Labs';
+  function renderTitle(ms) {
+    const task = el.task.value.trim() || 'Sin nombre';
+    const t = !hasTime() ? SITE_TITLE : isRunning() ? `▶ ${fmt(ms)} · ${task}` : `⏸ ${fmt(ms)} · ${task} (en pausa)`;
+    if (document.title !== t) document.title = t;
   }
 
   function renderProgress() {
@@ -91,7 +101,7 @@
     el.statusText.textContent = running ? 'En curso' : started ? 'En pausa' : 'Listo para empezar';
     el.mainText.textContent = running ? 'Pausar' : started ? 'Continuar' : 'Iniciar';
     el.main.setAttribute('aria-pressed', running ? 'true' : 'false');
-    el.iconPlay.hidden = running; el.iconPause.hidden = !running;
+    el.iconPlay.toggleAttribute('hidden', running); el.iconPause.toggleAttribute('hidden', !running); // SVG has no .hidden property
     el.reset.disabled = !started; el.discard.disabled = !started;
     el.pauseCount.textContent = Math.max(0, state.segments.length - 1) + (started && !running ? 1 : 0);
     el.startedAt.textContent = started ? fmtTime(state.segments[0].start) : '—';

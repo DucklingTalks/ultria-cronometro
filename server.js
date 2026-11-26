@@ -14,8 +14,8 @@ const PORT = Number(process.env.CRONOMETRO_PORT) || 4747;
 const SPACE = process.env.CLICKUP_SPACE_ID || '1600330000021396'; // Space "Ultria Labs"
 const ENV_FILE = path.join(HERE, '.env'); // Only this repo's .env: never another project's token.
 const CACHE_MS = 5 * 60 * 1000;
-const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css' };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/favicon.svg': 'favicon.svg' };
+const TYPES = { '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 function loadToken() {
   if (process.env.CLICKUP_TOKEN) return { token: process.env.CLICKUP_TOKEN, from: 'variable de entorno CLICKUP_TOKEN' };

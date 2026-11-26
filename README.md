@@ -17,6 +17,7 @@ Abrí `http://localhost:4747`. No hace falta instalar nada: Node 18+ y cero depe
 - **Guardar y reiniciar** guarda la medición en el historial. **Descartar** reinicia sin guardar.
 - Atajos: `Espacio` inicia o pausa, `Enter` guarda y reinicia.
 - El historial se exporta a CSV.
+- La pestaña muestra la tarea y el tiempo mientras medís (▶ en curso, ⏸ en pausa) y el nombre del sitio cuando no hay nada corriendo.
 
 Abrir `index.html` directo (sin servidor) también funciona, pero sin ClickUp.
 
@@ -55,6 +56,7 @@ HTML, CSS y JavaScript vanilla, sin dependencias. Las fuentes (Manrope e Inter) 
 - `styles.css`: tokens del design system de Ultria y estilos
 - `app.js`: cronómetro, historial, selector de ClickUp y CSV
 - `server.js`: servidor local y lectura de ClickUp
+- `favicon.svg`: copia de `website/public/favicon.svg`; el logo del header es el de `website/src/components/ui/Logo.astro`
 
 ## Design system
 

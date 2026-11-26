@@ -1,0 +1,7 @@
+# Secrets: CLICKUP_TOKEN lives here or in the environment, never in git.
+.env
+.env.*
+!.env.example
+
+node_modules/
+*.log

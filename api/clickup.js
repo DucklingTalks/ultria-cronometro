@@ -1,9 +1,9 @@
 // Ultria · cronómetro — función de Vercel: GET /api/clickup
-// Lee de ClickUp las tareas no terminadas. Variables en Vercel: CLICKUP_TOKEN y ACCESS_KEY (obligatorias),
-// CLICKUP_SPACE_ID (opcional). Sin ACCESS_KEY no responde datos: el sitio es público y ClickUp es interno.
+// Lee de ClickUp las tareas no terminadas. Variables obligatorias en Vercel: CLICKUP_TOKEN, CLICKUP_SPACE_ID
+// y ACCESS_KEY. Sin ACCESS_KEY no responde datos: el sitio es público y ClickUp es interno.
 
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { DEFAULT_SPACE, clickupResponse } from '../lib/clickup.js';
+import { clickupResponse } from '../lib/clickup.js';
 
 const CACHE_MS = 60 * 1000;
 let cache = null; // Per instance and short-lived; "Actualizar" (?refresh) always goes to ClickUp.
@@ -24,9 +24,10 @@ export async function GET(request) {
   const refresh = new URL(request.url).searchParams.has('refresh');
   if (!refresh && cache && Date.now() - cache.at < CACHE_MS) return json(200, cache.body);
 
-  const res = await clickupResponse(process.env.CLICKUP_TOKEN, process.env.CLICKUP_SPACE_ID || DEFAULT_SPACE, {
+  const res = await clickupResponse(process.env.CLICKUP_TOKEN, process.env.CLICKUP_SPACE_ID, {
     retryWaitMs: 5000,
     missingTokenMessage: 'Falta CLICKUP_TOKEN en las variables de entorno de Vercel.',
+    missingSpaceMessage: 'Falta CLICKUP_SPACE_ID en las variables de entorno de Vercel.',
   });
   if (res.status === 200) cache = { at: Date.now(), body: res.body };
   return json(res.status, res.body);

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_SPACE, clickupResponse } from './lib/clickup.js';
+import { clickupResponse } from './lib/clickup.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ENV_FILE = path.join(HERE, '.env'); // Only this repo's .env: never another project's token.
@@ -29,7 +29,7 @@ const env = (k) => process.env[k] || fileEnv[k];
 
 const HOST = '127.0.0.1';
 const PORT = Number(env('CRONOMETRO_PORT')) || 4747;
-const SPACE = env('CLICKUP_SPACE_ID') || DEFAULT_SPACE;
+const SPACE = env('CLICKUP_SPACE_ID') || null;
 const CACHE_MS = 5 * 60 * 1000;
 const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/favicon.svg': 'favicon.svg' };
 const TYPES = { '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -41,12 +41,13 @@ function loadToken() {
 
 const { token, from } = loadToken();
 const MISSING = 'No hay token de ClickUp. Definí CLICKUP_TOKEN como variable de entorno o en el archivo .env de este repo (copiá .env.example) y reiniciá el servidor.';
+const MISSING_SPACE = 'Falta el space de ClickUp. Definí CLICKUP_SPACE_ID como variable de entorno o en el archivo .env de este repo y reiniciá el servidor.';
 
 let cache = null;
 
 async function clickup(refresh) {
-  if (token && !refresh && cache && Date.now() - cache.at < CACHE_MS) return { status: 200, body: cache.body };
-  const res = await clickupResponse(token, SPACE, { missingTokenMessage: MISSING });
+  if (token && SPACE && !refresh && cache && Date.now() - cache.at < CACHE_MS) return { status: 200, body: cache.body };
+  const res = await clickupResponse(token, SPACE, { missingTokenMessage: MISSING, missingSpaceMessage: MISSING_SPACE });
   if (res.status === 200) cache = { at: Date.now(), body: res.body };
   return res;
 }
@@ -72,5 +73,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`Cronómetro en http://localhost:${PORT}`);
-  console.log(token ? `ClickUp: token leído de ${from} (space ${SPACE}).` : 'ClickUp: ERROR, falta CLICKUP_TOKEN (variable de entorno o .env de este repo). El cronómetro funciona, pero sin tareas de ClickUp.');
+  const missing = [!token && 'CLICKUP_TOKEN', !SPACE && 'CLICKUP_SPACE_ID'].filter(Boolean);
+  console.log(missing.length
+    ? `ClickUp: ERROR, falta ${missing.join(' y ')} (variable de entorno o .env de este repo). El cronómetro funciona, pero sin tareas de ClickUp.`
+    : `ClickUp: token leído de ${from}, space ${SPACE}.`);
 });

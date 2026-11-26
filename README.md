@@ -23,12 +23,12 @@ Abrir `index.html` directo (sin servidor) también funciona, pero sin ClickUp.
 
 ## ClickUp
 
-`server.js` lee del space **Ultria Labs** cada carpeta (un cliente) con sus listas (un proyecto) y todas las tareas y subtareas que **no están terminadas** (todo estado salvo los de tipo cerrado o hecho, como `hecho`). Solo lectura: nunca escribe en ClickUp.
+`server.js` lee del space indicado en `CLICKUP_SPACE_ID` cada carpeta (un cliente) con sus listas (un proyecto) y todas las tareas y subtareas que **no están terminadas** (todo estado salvo los de tipo cerrado o hecho, como `hecho`). Solo lectura: nunca escribe en ClickUp.
 
-- **Token:** la variable de entorno `CLICKUP_TOKEN` o, si no está, el `.env` de este repo. No usa el token de ningún otro proyecto. Sin token, el servidor y la página muestran un error y el cronómetro sigue andando sin ClickUp.
+- **Token y space (obligatorios):** `CLICKUP_TOKEN` y `CLICKUP_SPACE_ID`, como variables de entorno o en el `.env` de este repo (ver `.env.example`). No usa el token de ningún otro proyecto. Si falta alguno, el servidor y la página muestran un error y el cronómetro sigue andando sin ClickUp.
 - El token se queda en el servidor local: el navegador nunca lo recibe. El servidor escucha solo en `127.0.0.1` y rechaza pedidos con otro `Host`.
 - Las tareas se guardan en memoria 5 minutos; **Actualizar** las vuelve a pedir.
-- Opcional: `CLICKUP_SPACE_ID` para otro space, `CRONOMETRO_PORT` para otro puerto (por defecto 4747).
+- Opcional: `CRONOMETRO_PORT` para otro puerto (por defecto 4747).
 - Si una tarea padre no tiene estimación propia, se muestra la suma de sus subtareas pendientes.
 - La lista se contrae y expande por jerarquía (flecha, o ← y → con el teclado). Al buscar se ve plana.
 
@@ -40,7 +40,7 @@ El sitio estático se sirve tal cual y `/api/clickup` lo atiende la función `ap
 2. En **Settings → Environment Variables** cargá:
    - `CLICKUP_TOKEN`: token personal de ClickUp.
    - `ACCESS_KEY`: una clave larga y aleatoria (por ejemplo, `openssl rand -base64 32`). **Obligatoria:** sin ella la función no devuelve datos, porque el sitio es público y ClickUp es interno.
-   - `CLICKUP_SPACE_ID` (opcional).
+   - `CLICKUP_SPACE_ID`: ID del space de ClickUp que tiene las carpetas de clientes.
 3. Desplegá. La primera vez, la página pide la clave de acceso y la recuerda en ese navegador.
 
 Notas:

@@ -11,20 +11,32 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_SPACE, clickupResponse } from './lib/clickup.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const HOST = '127.0.0.1';
-const PORT = Number(process.env.CRONOMETRO_PORT) || 4747;
-const SPACE = process.env.CLICKUP_SPACE_ID || DEFAULT_SPACE;
 const ENV_FILE = path.join(HERE, '.env'); // Only this repo's .env: never another project's token.
+
+// KEY=value lines of .env. Real environment variables win over the file.
+function readEnvFile() {
+  const out = {};
+  if (!fs.existsSync(ENV_FILE)) return out;
+  for (const line of fs.readFileSync(ENV_FILE, 'utf8').split(/\r?\n/)) {
+    // [ \t]* (not \s*) so an empty "KEY=" line never swallows the next line.
+    const m = line.match(/^[ \t]*([A-Z0-9_]+)[ \t]*=[ \t]*"?([^"\r\n]*)"?[ \t]*$/);
+    if (m && m[2].trim()) out[m[1]] = m[2].trim();
+  }
+  return out;
+}
+const fileEnv = readEnvFile();
+const env = (k) => process.env[k] || fileEnv[k];
+
+const HOST = '127.0.0.1';
+const PORT = Number(env('CRONOMETRO_PORT')) || 4747;
+const SPACE = env('CLICKUP_SPACE_ID') || DEFAULT_SPACE;
 const CACHE_MS = 5 * 60 * 1000;
 const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/favicon.svg': 'favicon.svg' };
 const TYPES = { '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 function loadToken() {
   if (process.env.CLICKUP_TOKEN) return { token: process.env.CLICKUP_TOKEN, from: 'variable de entorno CLICKUP_TOKEN' };
-  if (!fs.existsSync(ENV_FILE)) return { token: null, from: null };
-  // [ \t]* (not \s*) so an empty "CLICKUP_TOKEN=" line never swallows the next line.
-  const m = fs.readFileSync(ENV_FILE, 'utf8').match(/^[ \t]*CLICKUP_TOKEN[ \t]*=[ \t]*"?([^"\r\n]*)"?/m);
-  return m && m[1].trim() ? { token: m[1].trim(), from: '.env' } : { token: null, from: null };
+  return fileEnv.CLICKUP_TOKEN ? { token: fileEnv.CLICKUP_TOKEN, from: '.env' } : { token: null, from: null };
 }
 
 const { token, from } = loadToken();
